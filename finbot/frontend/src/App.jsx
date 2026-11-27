@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
+// Dev: "" -> Vite proxy forwards /api to localhost:8000.
+// Prod: set VITE_API_URL to your deployed backend (e.g. https://finbot-api.onrender.com).
+const API = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
 const CATEGORY_COLORS = {
   "Food & Dining": "#f59e0b",
@@ -210,15 +212,15 @@ export default function App() {
   const fetchStats = useCallback(async () => {
     try {
       const [s, t] = await Promise.all([
-       
-        fetch(`${API}/transactions`).then(r => r.json()),
+        fetch(`${API}/api/stats`).then(r => r.json()),
+        fetch(`${API}/api/transactions`).then(r => r.json()),
       ]);
-      
+      setStats(s);
       setTransactions(t.transactions || []);
     } catch { /* silent */ }
   }, []);
 
-const send = async (text) => {
+  const send = async (text) => {
     const msg = text || input.trim();
     if (!msg) return;
     setInput("");
@@ -226,50 +228,42 @@ const send = async (text) => {
     setMessages(prev => [...prev, { role: "user", content: msg, time }, { role: "assistant", content: "", loading: true, time }]);
     setLoading(true);
     try {
-      console.log("🔵 Sending:", msg);
-      const res = await fetch(`${API}/chat`, {
+      const res = await fetch(`${API}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: msg, session_id: sessionId }),
       });
-      
-      console.log("🟢 Response status:", res.status);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      console.log("🟡 Response data:", data);
-      
-      // Handle response - check for both response and error fields
-      const responseText = data.response || data.error || "No response received";
-      
-      setMessages(prev => [...prev.slice(0, -1), { role: "assistant", content: responseText, time }]);
+      setMessages(prev => [...prev.slice(0, -1), { role: "assistant", content: data.response, time }]);
       fetchStats();
-    } catch (error) {
-      console.error("🔴 Error:", error);
-      setMessages(prev => [...prev.slice(0, -1), { role: "assistant", content: "⚠️ Could not reach the server. Make sure the backend is running at " + API, time }]);
+    } catch {
+      setMessages(prev => [...prev.slice(0, -1), { role: "assistant", content: "⚠️ Could not reach the FinBot server" + (API ? ` at ${API}` : " (VITE_API_URL is not set)") + ". It may be waking up (free hosting sleeps) — wait ~30s and try again.", time }]);
     }
     setLoading(false);
   };
+
   const upload = async (file) => {
     if (!file) return;
     setUploading(true);
     const form = new FormData();
     form.append("file", file);
-   
-    form.append("session_id", sessionId);
     const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     setMessages(prev => [...prev, {
       role: "user", content: `📎 Uploaded: ${file.name}`, time,
     }, { role: "assistant", content: "", loading: true, time }]);
     try {
-      const res = await fetch(`${API}/upload`, { method: "POST", body: form });
+      const res = await fetch(`${API}/api/upload`, { method: "POST", body: form });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setMessages(prev => [...prev.slice(0, -1), {
         role: "assistant",
-        content: `✅ Loaded **${data.transaction_count}** transactions from **${file.name}**!\n\nYou can now ask me anything about your spending. Try:\n• "What did I spend the most on?"\n• "Show my monthly trend"\n• "How can I save more?"`,
+        content: `✅ Loaded **${data.count}** transactions from **${file.name}**!\n\nYou can now ask me anything about your spending. Try:\n• "What did I spend the most on?"\n• "Show my monthly trend"\n• "How can I save more?"`,
         time,
       }]);
       fetchStats();
     } catch {
-      setMessages(prev => [...prev.slice(0, -1), { role: "assistant", content: "❌ Upload failed. Please try again.", time }]);
+      setMessages(prev => [...prev.slice(0, -1), { role: "assistant", content: "❌ Upload failed. The server may be waking up (~30s on free hosting) — please try again.", time }]);
     }
     setUploading(false);
   };
