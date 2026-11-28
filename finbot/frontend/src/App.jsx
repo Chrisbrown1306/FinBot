@@ -572,7 +572,7 @@ export default function App() {
         <div style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", gap: 16 }}>
           <span>Python · FastAPI · LangChain · React</span>
           <span style={{ color: "var(--border-light)" }}>|</span>
-          <a href="https://github.com/omnaik" target="_blank" rel="noreferrer" style={{ color: "var(--text-secondary)", textDecoration: "none" }}>GitHub ↗</a>
+          <a href="https://github.com/Chrisbrown1306" target="_blank" rel="noreferrer" style={{ color: "var(--text-secondary)", textDecoration: "none" }}>GitHub ↗</a>
         </div>
       </footer>
     </div>
